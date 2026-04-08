@@ -3,20 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: IELTS Prep Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User profile and settings
+  - name: diagnostic
+    description: Diagnostic test operations
+  - name: study-plan
+    description: Study plan management
+  - name: tasks
+    description: Study tasks
+  - name: gamification
+    description: Gamification and rewards
+  - name: dashboard
+    description: Dashboard and analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +36,351 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/profile:
+    get:
+      operationId: getUserProfile
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    post:
+      operationId: createUserProfile
+      tags: [users]
+      summary: Create or update user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserProfileBody"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /diagnostic/start:
+    post:
+      operationId: startDiagnosticTest
+      tags: [diagnostic]
+      summary: Start a new diagnostic test
+      responses:
+        "201":
+          description: Diagnostic test started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiagnosticTest"
+
+  /diagnostic/{testId}:
+    get:
+      operationId: getDiagnosticTest
+      tags: [diagnostic]
+      summary: Get diagnostic test details
+      parameters:
+        - name: testId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Test details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiagnosticTest"
+
+  /diagnostic/{testId}/questions:
+    get:
+      operationId: getDiagnosticQuestions
+      tags: [diagnostic]
+      summary: Get questions for a diagnostic test
+      parameters:
+        - name: testId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiagnosticQuestion"
+
+  /diagnostic/{testId}/submit:
+    post:
+      operationId: submitDiagnosticTest
+      tags: [diagnostic]
+      summary: Submit answers for a diagnostic test
+      parameters:
+        - name: testId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitDiagnosticBody"
+      responses:
+        "200":
+          description: Test results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiagnosticResult"
+
+  /diagnostic/history:
+    get:
+      operationId: getDiagnosticHistory
+      tags: [diagnostic]
+      summary: Get history of diagnostic tests
+      responses:
+        "200":
+          description: List of past tests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiagnosticResult"
+
+  /study-plan:
+    get:
+      operationId: getStudyPlan
+      tags: [study-plan]
+      summary: Get current study plan
+      responses:
+        "200":
+          description: Study plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyPlan"
+    post:
+      operationId: generateStudyPlan
+      tags: [study-plan]
+      summary: Generate a personalized study plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateStudyPlanBody"
+      responses:
+        "201":
+          description: Generated study plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyPlan"
+
+  /study-plan/weekly:
+    get:
+      operationId: getWeeklySchedule
+      tags: [study-plan]
+      summary: Get weekly study schedule
+      responses:
+        "200":
+          description: Weekly schedule
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyDay"
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List study tasks
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, completed, skipped]
+        - name: skill
+          in: query
+          schema:
+            type: string
+            enum: [reading, writing, listening, speaking]
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudyTask"
+
+  /tasks/{taskId}/complete:
+    post:
+      operationId: completeTask
+      tags: [tasks]
+      summary: Mark a task as completed
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteTaskBody"
+      responses:
+        "200":
+          description: Updated task with rewards
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskCompletionResult"
+
+  /tasks/{taskId}/skip:
+    post:
+      operationId: skipTask
+      tags: [tasks]
+      summary: Skip a task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Task skipped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyTask"
+
+  /gamification/stats:
+    get:
+      operationId: getGamificationStats
+      tags: [gamification]
+      summary: Get gamification stats for user
+      responses:
+        "200":
+          description: Gamification stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamificationStats"
+
+  /gamification/badges:
+    get:
+      operationId: getBadges
+      tags: [gamification]
+      summary: Get all badges and user progress
+      responses:
+        "200":
+          description: List of badges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Badge"
+
+  /gamification/leaderboard:
+    get:
+      operationId: getLeaderboard
+      tags: [gamification]
+      summary: Get leaderboard
+      responses:
+        "200":
+          description: Leaderboard entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaderboardEntry"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard overview data
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/skill-progress:
+    get:
+      operationId: getSkillProgress
+      tags: [dashboard]
+      summary: Get progress breakdown by skill
+      responses:
+        "200":
+          description: Skill progress data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillProgress"
+
+  /dashboard/activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent study activity feed
+      responses:
+        "200":
+          description: Recent activity entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEntry"
+
+  /dashboard/streak-calendar:
+    get:
+      operationId: getStreakCalendar
+      tags: [dashboard]
+      summary: Get streak calendar data for the last 90 days
+      responses:
+        "200":
+          description: Calendar data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StreakDay"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +391,496 @@ components:
       required:
         - status
 
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        targetScore:
+          type: number
+        examDate:
+          type: ["string", "null"]
+          format: date
+        currentLevel:
+          type: ["string", "null"]
+          enum: [beginner, intermediate, upper-intermediate, advanced, null]
+        studyHoursPerDay:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - targetScore
+        - examDate
+        - currentLevel
+        - studyHoursPerDay
+        - createdAt
+
+    CreateUserProfileBody:
+      type: object
+      properties:
+        name:
+          type: string
+        targetScore:
+          type: number
+        examDate:
+          type: ["string", "null"]
+          format: date
+        studyHoursPerDay:
+          type: number
+      required:
+        - name
+        - targetScore
+        - studyHoursPerDay
+
+    DiagnosticTest:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [in_progress, completed]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - status
+        - createdAt
+
+    DiagnosticQuestion:
+      type: object
+      properties:
+        id:
+          type: integer
+        skill:
+          type: string
+          enum: [reading, writing, listening, speaking]
+        questionType:
+          type: string
+        questionText:
+          type: string
+        passage:
+          type: ["string", "null"]
+        options:
+          type: ["array", "null"]
+          items:
+            type: string
+        correctAnswer:
+          type: ["string", "null"]
+        order:
+          type: integer
+      required:
+        - id
+        - skill
+        - questionType
+        - questionText
+        - passage
+        - options
+        - correctAnswer
+        - order
+
+    SubmitDiagnosticBody:
+      type: object
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagnosticAnswer"
+      required:
+        - answers
+
+    DiagnosticAnswer:
+      type: object
+      properties:
+        questionId:
+          type: integer
+        answer:
+          type: string
+      required:
+        - questionId
+        - answer
+
+    DiagnosticResult:
+      type: object
+      properties:
+        id:
+          type: integer
+        testId:
+          type: integer
+        overallScore:
+          type: number
+        readingScore:
+          type: number
+        writingScore:
+          type: number
+        listeningScore:
+          type: number
+        speakingScore:
+          type: number
+        level:
+          type: string
+          enum: [beginner, intermediate, upper-intermediate, advanced]
+        strengths:
+          type: array
+          items:
+            type: string
+        weaknesses:
+          type: array
+          items:
+            type: string
+        completedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - testId
+        - overallScore
+        - readingScore
+        - writingScore
+        - listeningScore
+        - speakingScore
+        - level
+        - strengths
+        - weaknesses
+        - completedAt
+
+    StudyPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        targetScore:
+          type: number
+        examDate:
+          type: ["string", "null"]
+          format: date
+        totalWeeks:
+          type: integer
+        currentWeek:
+          type: integer
+        focusAreas:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, completed, paused]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - targetScore
+        - examDate
+        - totalWeeks
+        - currentWeek
+        - focusAreas
+        - status
+        - createdAt
+
+    GenerateStudyPlanBody:
+      type: object
+      properties:
+        targetScore:
+          type: number
+        examDate:
+          type: ["string", "null"]
+          format: date
+        studyHoursPerDay:
+          type: number
+        focusSkills:
+          type: array
+          items:
+            type: string
+            enum: [reading, writing, listening, speaking]
+      required:
+        - targetScore
+        - studyHoursPerDay
+
+    WeeklyDay:
+      type: object
+      properties:
+        dayOfWeek:
+          type: integer
+        dayName:
+          type: string
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudyTask"
+        totalMinutes:
+          type: integer
+      required:
+        - dayOfWeek
+        - dayName
+        - tasks
+        - totalMinutes
+
+    StudyTask:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        skill:
+          type: string
+          enum: [reading, writing, listening, speaking]
+        taskType:
+          type: string
+          enum: [practice, review, mock_test, vocabulary, grammar]
+        durationMinutes:
+          type: integer
+        xpReward:
+          type: integer
+        status:
+          type: string
+          enum: [pending, completed, skipped]
+        scheduledDate:
+          type: string
+          format: date
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - id
+        - title
+        - description
+        - skill
+        - taskType
+        - durationMinutes
+        - xpReward
+        - status
+        - scheduledDate
+        - completedAt
+
+    CompleteTaskBody:
+      type: object
+      properties:
+        score:
+          type: ["integer", "null"]
+        timeSpentMinutes:
+          type: integer
+      required:
+        - timeSpentMinutes
+
+    TaskCompletionResult:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/StudyTask"
+        xpEarned:
+          type: integer
+        streakBonus:
+          type: integer
+        newBadges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Badge"
+        levelUp:
+          type: boolean
+      required:
+        - task
+        - xpEarned
+        - streakBonus
+        - newBadges
+        - levelUp
+
+    GamificationStats:
+      type: object
+      properties:
+        totalXp:
+          type: integer
+        level:
+          type: integer
+        xpToNextLevel:
+          type: integer
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        tasksCompleted:
+          type: integer
+        totalStudyMinutes:
+          type: integer
+        badgesEarned:
+          type: integer
+        rank:
+          type: integer
+      required:
+        - totalXp
+        - level
+        - xpToNextLevel
+        - currentStreak
+        - longestStreak
+        - tasksCompleted
+        - totalStudyMinutes
+        - badgesEarned
+        - rank
+
+    Badge:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        category:
+          type: string
+          enum: [streak, skill, milestone, special]
+        earned:
+          type: boolean
+        earnedAt:
+          type: ["string", "null"]
+          format: date-time
+        progress:
+          type: integer
+        target:
+          type: integer
+      required:
+        - id
+        - name
+        - description
+        - icon
+        - category
+        - earned
+        - earnedAt
+        - progress
+        - target
+
+    LeaderboardEntry:
+      type: object
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        totalXp:
+          type: integer
+        level:
+          type: integer
+        streak:
+          type: integer
+        isCurrentUser:
+          type: boolean
+      required:
+        - rank
+        - name
+        - totalXp
+        - level
+        - streak
+        - isCurrentUser
+
+    DashboardSummary:
+      type: object
+      properties:
+        currentLevel:
+          type: ["string", "null"]
+        targetScore:
+          type: number
+        estimatedScore:
+          type: number
+        daysUntilExam:
+          type: ["integer", "null"]
+        completionPercentage:
+          type: integer
+        todayTasksTotal:
+          type: integer
+        todayTasksCompleted:
+          type: integer
+        weeklyStudyMinutes:
+          type: integer
+        currentStreak:
+          type: integer
+      required:
+        - currentLevel
+        - targetScore
+        - estimatedScore
+        - daysUntilExam
+        - completionPercentage
+        - todayTasksTotal
+        - todayTasksCompleted
+        - weeklyStudyMinutes
+        - currentStreak
+
+    SkillProgress:
+      type: object
+      properties:
+        skill:
+          type: string
+          enum: [reading, writing, listening, speaking]
+        currentScore:
+          type: number
+        targetScore:
+          type: number
+        improvement:
+          type: number
+        tasksCompleted:
+          type: integer
+        totalTasks:
+          type: integer
+        studyMinutes:
+          type: integer
+      required:
+        - skill
+        - currentScore
+        - targetScore
+        - improvement
+        - tasksCompleted
+        - totalTasks
+        - studyMinutes
+
+    ActivityEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [task_completed, badge_earned, level_up, streak_milestone, diagnostic_completed]
+        title:
+          type: string
+        description:
+          type: string
+        xpEarned:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - type
+        - title
+        - description
+        - xpEarned
+        - createdAt
+
+    StreakDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        studyMinutes:
+          type: integer
+        tasksCompleted:
+          type: integer
+        active:
+          type: boolean
+      required:
+        - date
+        - studyMinutes
+        - tasksCompleted
+        - active
