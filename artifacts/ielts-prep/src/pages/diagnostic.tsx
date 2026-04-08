@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import ListeningPlayer from "@/components/listening-player";
 import {
   useStartDiagnosticTest,
   useGetDiagnosticQuestions,
@@ -215,11 +216,16 @@ export default function DiagnosticPage() {
 
         <Card>
           <CardContent className="p-6 space-y-4">
-            {q.passage && (
+            {q.skill === "listening" && q.passage ? (
+              <ListeningPlayer
+                transcript={q.passage}
+                questionIndex={currentQ}
+              />
+            ) : q.passage ? (
               <div className="bg-muted/50 rounded-lg p-4 text-sm leading-relaxed border">
                 {q.passage}
               </div>
-            )}
+            ) : null}
 
             <p className="font-medium text-lg">{q.questionText}</p>
 
