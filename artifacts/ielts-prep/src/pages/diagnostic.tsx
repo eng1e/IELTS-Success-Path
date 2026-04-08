@@ -182,6 +182,17 @@ export default function DiagnosticPage() {
     );
   }
 
+  if (testId && questionsLoading) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-6">
+        <div className="flex items-center justify-center py-12 flex-col gap-4">
+          <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent" />
+          <p className="text-muted-foreground">Loading questions...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (testId && questions) {
     const q = questions[currentQ];
     if (!q) return null;
