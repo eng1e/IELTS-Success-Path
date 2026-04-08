@@ -70,6 +70,26 @@ Uses **Replit AI Integrations (OpenAI)** — no user API key needed, billed to R
 - `src/data/writing-prompts.ts` — 6 prompts (3 Task 1, 3 Task 2)
 - `src/data/speaking-questions.ts` — 10 questions (Parts 1, 2, 3) with tips and cue cards
 
+### Speaking Exam Page (`/speaking-exam`)
+
+Full IELTS Speaking simulator with AI examiner:
+
+- **Level Selection**: Choose from 6 CEFR levels (A1→C2) and IELTS part (1/2/3). Each level card shows band range and description.
+- **Placement Test**: 5 progressive written questions (A2→C2). Submitted to `POST /api/ai/placement-test` → returns `cefr_level` + `band_score`. Result saved to `placement_results` DB table.
+- **Exam Interface**: Question displayed with cue card points (Part 2) and tips. Web Speech API (SpeechRecognition) records voice → transcript. Submit to `POST /api/ai/speaking-exam` for structured JSON feedback.
+- **AI Feedback Panel**:
+  - `BandScoreRing` — animated SVG ring gauge (1.0–9.0)
+  - `CriterionBar` — 4 criterion progress bars: Fluency, Vocabulary, Grammar, Pronunciation
+  - `VocabBoosterCard` — 2-3 weak phrases extracted from speech with B2/C1/C2 upgrades
+- **Session History**: All sessions stored in `speaking_sessions` DB table. History screen shows avg band, total sessions, latest score, and full session list with `GET /api/speaking-sessions/:userId`.
+
+### DB Tables Added
+
+| Table | Purpose |
+|-------|---------|
+| `speaking_sessions` | Stores speaking sessions with full AI feedback JSON |
+| `placement_results` | Stores CEFR placement test results per user |
+
 ### Key Architecture Notes
 
 - Route ordering in Express matters: specific routes before wildcards

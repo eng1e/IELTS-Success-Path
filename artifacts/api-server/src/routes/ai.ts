@@ -140,4 +140,148 @@ router.post("/api/ai/speaking-feedback", async (req, res) => {
   }
 });
 
+router.post("/api/ai/speaking-exam", async (req, res) => {
+  try {
+    const { question, transcript, part, cefrLevel, topic } = req.body as {
+      question: string;
+      transcript: string;
+      part: 1 | 2 | 3;
+      cefrLevel: string;
+      topic: string;
+    };
+
+    if (!transcript || transcript.trim().split(/\s+/).length < 5) {
+      res.status(400).json({ error: "Response is too short to evaluate" });
+      return;
+    }
+
+    const partDescription =
+      part === 1
+        ? "IELTS Speaking Part 1 (personal questions, short conversational answers)"
+        : part === 2
+        ? "IELTS Speaking Part 2 (2-minute individual long turn, cue card topic)"
+        : "IELTS Speaking Part 3 (abstract discussion, extended analytical responses)";
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5.2",
+      max_completion_tokens: 1500,
+      messages: [
+        {
+          role: "system",
+          content: `You are a senior IELTS Speaking examiner with 20 years of experience. You evaluate ${partDescription} responses with precision and provide structured, actionable feedback. Always return valid JSON only — no markdown, no extra text.`,
+        },
+        {
+          role: "user",
+          content: `Evaluate this IELTS Speaking response and return a JSON object only.
+
+Context:
+- CEFR Target Level: ${cefrLevel}
+- Part: ${part} (${partDescription})
+- Topic: ${topic}
+- Question: "${question}"
+
+Candidate's spoken response:
+"${transcript}"
+
+Return this exact JSON structure (numbers only for scores, no ranges):
+{
+  "band_score": <number 1.0-9.0 in 0.5 increments>,
+  "current_level": "<A1|A2|B1|B2|C1|C2>",
+  "fluency_feedback": "<2-3 sentences on fluency and coherence>",
+  "vocabulary_feedback": "<2-3 sentences on vocabulary range and accuracy>",
+  "grammar_feedback": "<2-3 sentences on grammatical range and accuracy>",
+  "pronunciation_feedback": "<1-2 sentences on pronunciation based on text patterns>",
+  "overall_comment": "<2-3 encouraging sentences summarizing performance>",
+  "vocabulary_booster": [
+    {
+      "weak_sentence": "<exact phrase or sentence from candidate's response that uses basic/weak vocabulary (A1/A2 level)>",
+      "level": "<A1 or A2>",
+      "alternatives": [
+        {
+          "text": "<stronger version at B2 level>",
+          "level": "B2",
+          "explanation": "<brief explanation of the upgrade>"
+        },
+        {
+          "text": "<even stronger version at C1 level>",
+          "level": "C1",
+          "explanation": "<brief explanation>"
+        },
+        {
+          "text": "<most sophisticated version at C2 level>",
+          "level": "C2",
+          "explanation": "<brief explanation>"
+        }
+      ]
+    }
+  ]
+}
+
+The vocabulary_booster array must contain 2-3 entries of weak phrases from the actual candidate response. If the response is already high level, include the weakest phrases you can find and note the improvement. Focus on common weak patterns like "I like", "I think", "very good", "a lot of", "I went", etc.`,
+        },
+      ],
+    });
+
+    const raw = completion.choices[0]?.message?.content ?? "{}";
+    let feedback: object;
+    try {
+      feedback = JSON.parse(raw);
+    } catch {
+      const match = raw.match(/\{[\s\S]*\}/);
+      feedback = match ? JSON.parse(match[0]) : { error: "Parse failed", raw };
+    }
+
+    res.json(feedback);
+  } catch (err) {
+    console.error("Speaking exam error:", err);
+    res.status(500).json({ error: "Speaking exam evaluation failed" });
+  }
+});
+
+router.post("/api/ai/placement-test", async (req, res) => {
+  try {
+    const { answers } = req.body as {
+      answers: Array<{ question: string; answer: string; questionLevel: string }>;
+    };
+
+    if (!answers || answers.length === 0) {
+      res.status(400).json({ error: "No answers provided" });
+      return;
+    }
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5.2",
+      max_completion_tokens: 400,
+      messages: [
+        {
+          role: "system",
+          content: "You are an IELTS level placement assessor. Analyze written answers and determine the CEFR level accurately. Return only valid JSON.",
+        },
+        {
+          role: "user",
+          content: `Assess these placement test answers and return JSON only:
+
+${answers.map((a, i) => `Q${i + 1} [Expected ${a.questionLevel}]: "${a.question}"\nAnswer: "${a.answer}"`).join("\n\n")}
+
+Return: { "cefr_level": "<A1|A2|B1|B2|C1|C2>", "band_score": <4.0-9.0>, "explanation": "<2 sentences>" }`,
+        },
+      ],
+    });
+
+    const raw = completion.choices[0]?.message?.content ?? "{}";
+    let result: object;
+    try {
+      result = JSON.parse(raw);
+    } catch {
+      const match = raw.match(/\{[\s\S]*\}/);
+      result = match ? JSON.parse(match[0]) : { cefr_level: "B1", band_score: 5.0 };
+    }
+
+    res.json(result);
+  } catch (err) {
+    console.error("Placement test error:", err);
+    res.status(500).json({ error: "Placement test failed" });
+  }
+});
+
 export default router;
