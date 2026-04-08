@@ -10,6 +10,7 @@ import TasksPage from "@/pages/tasks";
 import AchievementsPage from "@/pages/achievements";
 import ProfilePage from "@/pages/profile";
 import OnboardingPage from "@/pages/onboarding";
+import ResourcesPage from "@/pages/resources";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -26,6 +27,9 @@ function Router() {
       </Route>
       <Route path="/study-plan">
         <Layout><StudyPlanPage /></Layout>
+      </Route>
+      <Route path="/resources">
+        <Layout><ResourcesPage /></Layout>
       </Route>
       <Route path="/tasks">
         <Layout><TasksPage /></Layout>

@@ -6,6 +6,7 @@ import studyPlanRouter from "./study-plan";
 import tasksRouter from "./tasks";
 import gamificationRouter from "./gamification";
 import dashboardRouter from "./dashboard";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(studyPlanRouter);
 router.use(tasksRouter);
 router.use(gamificationRouter);
 router.use(dashboardRouter);
+router.use(aiRouter);
 
 export default router;

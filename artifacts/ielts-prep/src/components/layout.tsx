@@ -7,6 +7,7 @@ import {
   Trophy,
   UserCircle,
   GraduationCap,
+  Library,
   Menu,
   X,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/diagnostic", label: "Diagnostic", icon: ClipboardCheck },
   { href: "/study-plan", label: "Study Plan", icon: CalendarDays },
+  { href: "/resources", label: "Resources", icon: Library },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
   { href: "/achievements", label: "Achievements", icon: Trophy },
   { href: "/profile", label: "Profile", icon: UserCircle },
