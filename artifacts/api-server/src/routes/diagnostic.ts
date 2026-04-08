@@ -208,6 +208,32 @@ router.post("/diagnostic/start", async (req, res): Promise<void> => {
   );
 });
 
+router.get("/diagnostic/history", async (_req, res): Promise<void> => {
+  const results = await db
+    .select()
+    .from(diagnosticResultsTable)
+    .where(eq(diagnosticResultsTable.userId, DEFAULT_USER_ID))
+    .orderBy(desc(diagnosticResultsTable.completedAt));
+
+  res.json(
+    GetDiagnosticHistoryResponse.parse(
+      results.map((r) => ({
+        id: r.id,
+        testId: r.testId,
+        overallScore: r.overallScore,
+        readingScore: r.readingScore,
+        writingScore: r.writingScore,
+        listeningScore: r.listeningScore,
+        speakingScore: r.speakingScore,
+        level: r.level,
+        strengths: r.strengths,
+        weaknesses: r.weaknesses,
+        completedAt: r.completedAt.toISOString(),
+      })),
+    ),
+  );
+});
+
 router.get("/diagnostic/:testId", async (req, res): Promise<void> => {
   const params = GetDiagnosticTestParams.safeParse(req.params);
   if (!params.success) {
@@ -384,32 +410,6 @@ router.post("/diagnostic/:testId/submit", async (req, res): Promise<void> => {
       weaknesses: result.weaknesses,
       completedAt: result.completedAt.toISOString(),
     }),
-  );
-});
-
-router.get("/diagnostic/history", async (_req, res): Promise<void> => {
-  const results = await db
-    .select()
-    .from(diagnosticResultsTable)
-    .where(eq(diagnosticResultsTable.userId, DEFAULT_USER_ID))
-    .orderBy(desc(diagnosticResultsTable.completedAt));
-
-  res.json(
-    GetDiagnosticHistoryResponse.parse(
-      results.map((r) => ({
-        id: r.id,
-        testId: r.testId,
-        overallScore: r.overallScore,
-        readingScore: r.readingScore,
-        writingScore: r.writingScore,
-        listeningScore: r.listeningScore,
-        speakingScore: r.speakingScore,
-        level: r.level,
-        strengths: r.strengths,
-        weaknesses: r.weaknesses,
-        completedAt: r.completedAt.toISOString(),
-      })),
-    ),
   );
 });
 

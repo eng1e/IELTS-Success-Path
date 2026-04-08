@@ -211,7 +211,7 @@ export default function AchievementsPage() {
                       {entry.rank}
                     </span>
                     <div className="flex-1">
-                      <p className="font-medium">{entry.name} {entry.isCurrentUser && <Badge className="text-xs ml-1">You</Badge>}</p>
+                      <div className="font-medium flex items-center gap-1">{entry.name} {entry.isCurrentUser && <Badge className="text-xs">You</Badge>}</div>
                       <p className="text-xs text-muted-foreground">Level {entry.level}</p>
                     </div>
                     <div className="text-right">
