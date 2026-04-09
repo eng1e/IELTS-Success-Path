@@ -7,3 +7,4 @@ export * from "./conversations";
 export * from "./messages";
 export * from "./speaking";
 export * from "./listening";
+export * from "./goals";

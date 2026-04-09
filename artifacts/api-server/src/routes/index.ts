@@ -9,9 +9,11 @@ import dashboardRouter from "./dashboard";
 import aiRouter from "./ai";
 import speakingSessionsRouter from "./speaking-sessions";
 import listeningLabRouter from "./listening-lab";
+import goalsRouter from "./goals";
 
 const router: IRouter = Router();
 
+router.use(goalsRouter);
 router.use(healthRouter);
 router.use(usersRouter);
 router.use(diagnosticRouter);

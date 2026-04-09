@@ -11,6 +11,8 @@ export const studyPlansTable = pgTable("study_plans", {
   currentWeek: integer("current_week").notNull().default(1),
   focusAreas: text("focus_areas").array().notNull(),
   status: text("status").notNull().default("active"),
+  currentCefrLevel: text("current_cefr_level").default("B1"),
+  phase: integer("phase").default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
