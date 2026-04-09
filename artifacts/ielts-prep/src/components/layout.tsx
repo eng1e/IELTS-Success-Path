@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Library,
   Mic,
+  Headphones,
   Menu,
   X,
 } from "lucide-react";
@@ -21,6 +22,7 @@ const navItems = [
   { href: "/diagnostic", label: "Diagnostic", icon: ClipboardCheck },
   { href: "/study-plan", label: "Study Plan", icon: CalendarDays },
   { href: "/resources", label: "Resources", icon: Library },
+  { href: "/listening-lab", label: "Listening Lab", icon: Headphones },
   { href: "/speaking-exam", label: "Speaking Exam", icon: Mic },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
   { href: "/achievements", label: "Achievements", icon: Trophy },

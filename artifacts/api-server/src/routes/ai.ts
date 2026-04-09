@@ -4,7 +4,7 @@ import { textToSpeech } from "@workspace/integrations-openai-ai-server/audio";
 
 const router = Router();
 
-router.post("/api/ai/tts", async (req, res) => {
+router.post("/ai/tts", async (req, res) => {
   try {
     const { text, voice = "nova" } = req.body as {
       text: string;
@@ -28,7 +28,7 @@ router.post("/api/ai/tts", async (req, res) => {
   }
 });
 
-router.post("/api/ai/assess-writing", async (req, res) => {
+router.post("/ai/assess-writing", async (req, res) => {
   try {
     const { taskType, prompt, essay } = req.body as {
       taskType: "task1" | "task2";
@@ -84,7 +84,7 @@ router.post("/api/ai/assess-writing", async (req, res) => {
   }
 });
 
-router.post("/api/ai/speaking-feedback", async (req, res) => {
+router.post("/ai/speaking-feedback", async (req, res) => {
   try {
     const { question, transcript, part } = req.body as {
       question: string;
@@ -140,7 +140,7 @@ router.post("/api/ai/speaking-feedback", async (req, res) => {
   }
 });
 
-router.post("/api/ai/speaking-exam", async (req, res) => {
+router.post("/ai/speaking-exam", async (req, res) => {
   try {
     const { question, transcript, part, cefrLevel, topic } = req.body as {
       question: string;
@@ -238,7 +238,7 @@ The vocabulary_booster array must contain 2-3 entries of weak phrases from the a
   }
 });
 
-router.post("/api/ai/placement-test", async (req, res) => {
+router.post("/ai/placement-test", async (req, res) => {
   try {
     const { answers } = req.body as {
       answers: Array<{ question: string; answer: string; questionLevel: string }>;

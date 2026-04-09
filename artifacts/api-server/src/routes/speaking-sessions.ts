@@ -5,7 +5,7 @@ import { eq, desc } from "drizzle-orm";
 
 const router = Router();
 
-router.get("/api/speaking-sessions/:userId", async (req, res) => {
+router.get("/speaking-sessions/:userId", async (req, res) => {
   try {
     const userId = Number(req.params.userId);
     if (!userId || isNaN(userId)) {
@@ -25,7 +25,7 @@ router.get("/api/speaking-sessions/:userId", async (req, res) => {
   }
 });
 
-router.post("/api/speaking-sessions", async (req, res) => {
+router.post("/speaking-sessions", async (req, res) => {
   try {
     const data = insertSpeakingSessionSchema.parse(req.body);
     const [session] = await db.insert(speakingSessionsTable).values(data).returning();
@@ -36,7 +36,7 @@ router.post("/api/speaking-sessions", async (req, res) => {
   }
 });
 
-router.get("/api/placement-results/:userId", async (req, res) => {
+router.get("/placement-results/:userId", async (req, res) => {
   try {
     const userId = Number(req.params.userId);
     const [latest] = await db
@@ -51,7 +51,7 @@ router.get("/api/placement-results/:userId", async (req, res) => {
   }
 });
 
-router.post("/api/placement-results", async (req, res) => {
+router.post("/placement-results", async (req, res) => {
   try {
     const data = insertPlacementResultSchema.parse(req.body);
     const [result] = await db.insert(placementResultsTable).values(data).returning();

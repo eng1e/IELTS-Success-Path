@@ -8,6 +8,7 @@ import gamificationRouter from "./gamification";
 import dashboardRouter from "./dashboard";
 import aiRouter from "./ai";
 import speakingSessionsRouter from "./speaking-sessions";
+import listeningLabRouter from "./listening-lab";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(gamificationRouter);
 router.use(dashboardRouter);
 router.use(aiRouter);
 router.use(speakingSessionsRouter);
+router.use(listeningLabRouter);
 
 export default router;
