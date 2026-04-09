@@ -650,6 +650,15 @@ components:
         completedAt:
           type: ["string", "null"]
           format: date-time
+        dayType:
+          type: string
+          enum: [reading_writing, listening_speaking, review]
+        speakingQuestion:
+          type: ["string", "null"]
+        speakingTimerSeconds:
+          type: ["integer", "null"]
+        aiAssessment:
+          type: ["string", "null"]
       required:
         - id
         - title
@@ -661,6 +670,10 @@ components:
         - status
         - scheduledDate
         - completedAt
+        - dayType
+        - speakingQuestion
+        - speakingTimerSeconds
+        - aiAssessment
 
     CompleteTaskBody:
       type: object

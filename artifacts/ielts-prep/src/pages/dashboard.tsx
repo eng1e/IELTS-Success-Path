@@ -139,6 +139,40 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {!skillsLoading && skills && skills.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {skills.map((skill) => {
+            const Icon = skillIcons[skill.skill] ?? BookOpen;
+            const colorClass = skillColors[skill.skill] ?? "text-gray-600 bg-gray-50";
+            const progress = skill.totalTasks > 0 ? (skill.tasksCompleted / skill.totalTasks) * 100 : 0;
+            const barColors: Record<string, string> = {
+              reading: "[&>div]:bg-blue-500",
+              writing: "[&>div]:bg-emerald-500",
+              listening: "[&>div]:bg-purple-500",
+              speaking: "[&>div]:bg-amber-500",
+            };
+            return (
+              <Card key={skill.skill} className="overflow-hidden">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className={`p-1.5 rounded-md ${colorClass}`}>
+                      <Icon className="h-3.5 w-3.5" />
+                    </div>
+                    <span className="font-semibold capitalize text-sm">{skill.skill}</span>
+                  </div>
+                  <Progress value={progress} className={`h-1.5 mb-1.5 ${barColors[skill.skill] ?? ""}`} />
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-xl font-bold">{skill.tasksCompleted}</span>
+                    <span className="text-xs text-muted-foreground">/ {skill.totalTasks} tasks</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{skill.studyMinutes} min studied</p>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <Card>

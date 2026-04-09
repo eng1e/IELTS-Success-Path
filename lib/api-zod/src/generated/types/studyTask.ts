@@ -21,4 +21,11 @@ export interface StudyTask {
   scheduledDate: Date;
   /** @nullable */
   completedAt: Date | null;
+  dayType?: "reading_writing" | "listening_speaking" | "review";
+  /** @nullable */
+  speakingQuestion?: string | null;
+  /** @nullable */
+  speakingTimerSeconds?: number | null;
+  /** @nullable */
+  aiAssessment?: string | null;
 }

@@ -15,6 +15,10 @@ export const studyTasksTable = pgTable("study_tasks", {
   status: text("status").notNull().default("pending"),
   scheduledDate: text("scheduled_date").notNull(),
   completedAt: timestamp("completed_at", { withTimezone: true }),
+  dayType: text("day_type").default("reading_writing"),
+  speakingQuestion: text("speaking_question"),
+  speakingTimerSeconds: integer("speaking_timer_seconds"),
+  aiAssessment: text("ai_assessment"),
 });
 
 export const insertStudyTaskSchema = createInsertSchema(studyTasksTable).omit({ id: true });
