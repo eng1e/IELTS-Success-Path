@@ -46,6 +46,111 @@ router.get("/listening/sources/:userId", async (req, res) => {
   }
 });
 
+// ── YouTube InnerTube constants (same as youtube-transcript library) ──────────
+const INNERTUBE_URL = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+const INNERTUBE_CLIENT_VERSION = "20.10.38";
+const INNERTUBE_USER_AGENT = `com.google.android.youtube/${INNERTUBE_CLIENT_VERSION} (Linux; U; Android 14)`;
+const INNERTUBE_BODY = {
+  context: { client: { clientName: "ANDROID", clientVersion: INNERTUBE_CLIENT_VERSION } },
+};
+
+// Language priority order: manual English first, then auto-generated English variants
+const LANG_PRIORITY = ["en", "en-US", "en-GB", "en-CA", "en-AU", "a.en", "a.en-US"];
+
+interface CaptionTrack {
+  baseUrl: string;
+  languageCode: string;
+  name?: { simpleText?: string };
+  kind?: string; // "asr" = auto-generated
+}
+
+async function fetchYouTubeCaptionTracks(videoId: string): Promise<CaptionTrack[]> {
+  const res = await fetch(INNERTUBE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": INNERTUBE_USER_AGENT },
+    body: JSON.stringify({ ...INNERTUBE_BODY, videoId }),
+  });
+  if (!res.ok) throw new Error(`InnerTube API returned ${res.status}`);
+  const data = await res.json() as any;
+  const tracks: CaptionTrack[] =
+    data?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+  return tracks;
+}
+
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+}
+
+async function fetchTranscriptFromUrl(baseUrl: string): Promise<string> {
+  // Use fmt=json3 to get structured JSON instead of XML — more reliable
+  const url = baseUrl.includes("?") ? `${baseUrl}&fmt=json3` : `${baseUrl}?fmt=json3`;
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": INNERTUBE_USER_AGENT,
+      "Accept": "application/json, text/plain, */*",
+    },
+  });
+  if (!res.ok) throw new Error(`Caption URL returned ${res.status}`);
+  const contentType = res.headers.get("content-type") ?? "";
+
+  const body = await res.text();
+
+  // Try to detect JSON3 format (YouTube returns it as text or JSON)
+  const trimmed = body.trimStart();
+  if (trimmed.startsWith("{")) {
+    try {
+      const data = JSON.parse(body) as any;
+      const events: any[] = data?.events ?? [];
+      const parts: string[] = [];
+      for (const event of events) {
+        if (!event.segs) continue;
+        for (const seg of event.segs) {
+          if (seg.utf8 && seg.utf8 !== "\n") parts.push(seg.utf8.trim());
+        }
+      }
+      const result = parts.join(" ").replace(/\s+/g, " ").trim();
+      console.log(`[YouTube] JSON3 parse: ${events.length} events → ${result.length} chars`);
+      return result;
+    } catch {
+      // fall through to XML
+    }
+  }
+
+  // XML parse — YouTube timedtext format uses <p> or <text> elements
+  // format="3" uses <p t="ms" d="ms">text</p>
+  // older format uses <text start="s" dur="s">text</text>
+  console.log(`[YouTube] XML parse, first 300 chars: ${body.slice(0, 300)}`);
+  const chunks: string[] = [];
+
+  // Match <p> elements (timedtext format 3)
+  const reP = /<p(?:[^>]*)>([\s\S]*?)<\/p>/g;
+  let m: RegExpExecArray | null;
+  while ((m = reP.exec(body)) !== null) {
+    const inner = m[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    const clean = decodeHtmlEntities(inner);
+    if (clean) chunks.push(clean);
+  }
+
+  // If no <p> found, try <text> elements (older format)
+  if (chunks.length === 0) {
+    const reT = /<text(?:[^>]*)>([\s\S]*?)<\/text>/g;
+    while ((m = reT.exec(body)) !== null) {
+      const inner = m[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      const clean = decodeHtmlEntities(inner);
+      if (clean) chunks.push(clean);
+    }
+  }
+
+  console.log(`[YouTube] XML parse found ${chunks.length} segments`);
+  return chunks.join(" ");
+}
+
 // POST fetch YouTube transcript + metadata
 router.post("/listening/fetch-youtube", async (req, res) => {
   try {
@@ -59,7 +164,9 @@ router.post("/listening/fetch-youtube", async (req, res) => {
     let title = "YouTube Video";
     let thumbnail = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
     try {
-      const oembedRes = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
+      const oembedRes = await fetch(
+        `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`
+      );
       if (oembedRes.ok) {
         const meta = await oembedRes.json() as { title?: string; thumbnail_url?: string };
         if (meta.title) title = meta.title;
@@ -69,19 +176,77 @@ router.post("/listening/fetch-youtube", async (req, res) => {
       // Ignore metadata errors
     }
 
-    // Fetch transcript
-    const { YoutubeTranscript } = await import("youtube-transcript");
-    let transcriptChunks: Array<{ text: string }>;
+    // ── Step 1: Get all available caption tracks from InnerTube ────────────────
+    let tracks: CaptionTrack[] = [];
     try {
-      transcriptChunks = await YoutubeTranscript.fetchTranscript(videoId);
-    } catch (err: any) {
+      tracks = await fetchYouTubeCaptionTracks(videoId);
+      const trackInfo = tracks.map(t =>
+        `${t.languageCode}${t.kind === "asr" ? " (auto)" : " (manual)"} — "${t.name?.simpleText ?? ""}"`
+      );
+      console.log(`[YouTube] videoId=${videoId} | Available caption tracks (${tracks.length}):`);
+      trackInfo.forEach(t => console.log(`  • ${t}`));
+    } catch (err) {
+      console.warn("[YouTube] InnerTube API failed:", err);
+    }
+
+    // ── Step 2: Select the best English track ─────────────────────────────────
+    let selectedTrack: CaptionTrack | undefined;
+
+    // Try priority English languages first (manual before auto)
+    for (const lang of LANG_PRIORITY) {
+      selectedTrack = tracks.find(t => t.languageCode === lang);
+      if (selectedTrack) {
+        console.log(`[YouTube] Selected track: ${lang} (${selectedTrack.kind === "asr" ? "auto-generated" : "manual"})`);
+        break;
+      }
+    }
+
+    // Fallback: any English-like track
+    if (!selectedTrack) {
+      selectedTrack = tracks.find(t => t.languageCode.startsWith("en"));
+      if (selectedTrack) {
+        console.log(`[YouTube] Fallback to first English track: ${selectedTrack.languageCode}`);
+      }
+    }
+
+    // Fallback: any track at all (first available language)
+    if (!selectedTrack && tracks.length > 0) {
+      selectedTrack = tracks[0];
+      console.log(`[YouTube] No English track found. Using first available: ${selectedTrack.languageCode}`);
+    }
+
+    // ── Step 3: Fetch transcript text (try selected track, then all remaining) ──
+    let rawTranscript = "";
+    const tracksToTry = selectedTrack
+      ? [selectedTrack, ...tracks.filter(t => t !== selectedTrack)]
+      : tracks;
+
+    for (const track of tracksToTry) {
+      try {
+        const text = await fetchTranscriptFromUrl(track.baseUrl);
+        if (text && text.length >= 50) {
+          rawTranscript = text;
+          console.log(`[YouTube] Got transcript from track ${track.languageCode} (${text.length} chars)`);
+          break;
+        } else {
+          console.warn(`[YouTube] Track ${track.languageCode} returned ${text.length} chars — skipping`);
+        }
+      } catch (err: any) {
+        console.warn(`[YouTube] Track ${track.languageCode} fetch failed: ${err?.message}`);
+      }
+    }
+
+    if (!rawTranscript) {
+      console.error(`[YouTube] All ${tracks.length} track(s) failed for videoId=${videoId}`);
       res.status(422).json({
-        error: "No captions available for this video. Try a video with English subtitles, or upload an audio file instead.",
+        error: tracks.length === 0
+          ? "This video has no captions enabled. Please try a video with English subtitles, or upload an audio file instead."
+          : `Captions exist for this video (${tracks.map(t => t.languageCode).join(", ")}) but could not be downloaded. Please upload an audio file instead.`,
       });
       return;
     }
 
-    const rawTranscript = transcriptChunks.map((c) => c.text).join(" ");
+    // ── Step 4: Clean and validate transcript ─────────────────────────────────
     const transcript = rawTranscript
       .replace(/\[.*?\]/g, "")
       .replace(/\s+/g, " ")
@@ -93,6 +258,7 @@ router.post("/listening/fetch-youtube", async (req, res) => {
       return;
     }
 
+    console.log(`[YouTube] Success! Transcript length: ${transcript.length} chars. Title: "${title}"`);
     res.json({ videoId, title, thumbnail, transcript, type: "youtube" });
   } catch (err) {
     console.error("YouTube fetch error:", err);
