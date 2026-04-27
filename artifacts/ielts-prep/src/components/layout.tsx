@@ -14,6 +14,7 @@ import {
   X,
   LogIn,
   Pen,
+  BookMarked,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -25,6 +26,7 @@ const navItems = [
   { href: "/diagnostic", label: "Diagnostic", icon: ClipboardCheck },
   { href: "/study-plan", label: "Study Plan", icon: CalendarDays },
   { href: "/writing-practice", label: "Writing AI", icon: Pen },
+  { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
   { href: "/listening-lab", label: "Listening Lab", icon: Headphones },
   { href: "/speaking-exam", label: "Speaking Exam", icon: Mic },
   { href: "/resources", label: "Resources", icon: Library },

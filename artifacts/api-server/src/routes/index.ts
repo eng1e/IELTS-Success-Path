@@ -11,6 +11,7 @@ import aiRouter from "./ai";
 import speakingSessionsRouter from "./speaking-sessions";
 import listeningLabRouter from "./listening-lab";
 import goalsRouter from "./goals";
+import vocabularyRouter from "./vocabulary";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(dashboardRouter);
 router.use(aiRouter);
 router.use(speakingSessionsRouter);
 router.use(listeningLabRouter);
+router.use(vocabularyRouter);
 
 export default router;
