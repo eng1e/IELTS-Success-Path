@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   LogIn,
+  Pen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -23,9 +24,10 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/diagnostic", label: "Diagnostic", icon: ClipboardCheck },
   { href: "/study-plan", label: "Study Plan", icon: CalendarDays },
-  { href: "/resources", label: "Resources", icon: Library },
+  { href: "/writing-practice", label: "Writing AI", icon: Pen },
   { href: "/listening-lab", label: "Listening Lab", icon: Headphones },
   { href: "/speaking-exam", label: "Speaking Exam", icon: Mic },
+  { href: "/resources", label: "Resources", icon: Library },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
   { href: "/achievements", label: "Achievements", icon: Trophy },
   { href: "/profile", label: "Profile", icon: UserCircle },

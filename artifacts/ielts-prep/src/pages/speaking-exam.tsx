@@ -2,7 +2,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Mic, MicOff, Send, RotateCcw, ChevronRight, ChevronLeft,
   Brain, Trophy, History, BookOpen, Sparkles, CheckCircle,
-  Loader2, Clock, TrendingUp, Star, ArrowUpRight,
+  Loader2, Clock, TrendingUp, Star, ArrowUpRight, Timer,
+  ShieldAlert, Play, Square, AlertTriangle, Pen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +17,7 @@ import {
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 const USER_ID = 1;
 
-type Screen = "level-select" | "placement-test" | "exam" | "history";
+type Screen = "level-select" | "placement-test" | "exam" | "history" | "real-exam" | "real-exam-results";
 type ExamPhase = "ready" | "recording" | "reviewing" | "evaluating" | "done";
 
 interface FeedbackData {
@@ -234,6 +235,153 @@ export default function SpeakingExamPage() {
   const [placementLoading, setPlacementLoading] = useState(false);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
 
+  // ── Real Exam Mode State ──
+  const [realExamPart, setRealExamPart] = useState<1 | 2 | 3>(1);
+  const [realExamStep, setRealExamStep] = useState(0);
+  const [realExamTranscripts, setRealExamTranscripts] = useState<string[]>(["", "", ""]);
+  const [realExamQuestions, setRealExamQuestions] = useState<CefrSpeakingQuestion[]>([]);
+  const [realExamResults, setRealExamResults] = useState<FeedbackData[]>([]);
+  const [realExamPhase, setRealExamPhase] = useState<"intro" | "recording" | "reviewing" | "evaluating" | "done">("intro");
+  const [realExamTimer, setRealExamTimer] = useState(0);
+  const [realExamRunning, setRealExamRunning] = useState(false);
+  const [realExamListening, setRealExamListening] = useState(false);
+  const [realExamError, setRealExamError] = useState<string | null>(null);
+  const [realExamEvalLoading, setRealExamEvalLoading] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const realExamRecRef = useRef<SpeechRecognition | null>(null);
+
+  const PART_TIMERS: Record<number, number> = { 1: 90, 2: 150, 3: 120 };
+  const PART_QUESTIONS = 3;
+
+  const startRealExam = (level: CefrLevel) => {
+    const part1Qs = getQuestionsByLevel(level, 1).slice(0, 3);
+    const part2Qs = getQuestionsByLevel(level, 2).slice(0, 1);
+    const part3Qs = getQuestionsByLevel(level, 3).slice(0, 3);
+    const allQs = [...part1Qs, ...part2Qs, ...part3Qs];
+    if (allQs.length < 3) allQs.push(...cefrSpeakingQuestions.slice(0, 7 - allQs.length));
+    setSelectedLevel(level);
+    setRealExamQuestions(allQs);
+    setRealExamPart(1);
+    setRealExamStep(0);
+    setRealExamTranscripts(new Array(allQs.length).fill(""));
+    setRealExamResults([]);
+    setRealExamPhase("intro");
+    setRealExamTimer(PART_TIMERS[1]);
+    setRealExamRunning(false);
+    setRealExamError(null);
+    setScreen("real-exam");
+  };
+
+  const currentRealQ = realExamQuestions[realExamStep] ?? null;
+  const realPartForStep = realExamStep < 3 ? 1 : realExamStep === 3 ? 2 : 3;
+
+  const startRealTimer = (seconds: number) => {
+    setRealExamTimer(seconds);
+    setRealExamRunning(true);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setRealExamTimer((t) => {
+        if (t <= 1) {
+          clearInterval(timerRef.current!);
+          setRealExamRunning(false);
+          setRealExamPhase("reviewing");
+          realExamRecRef.current?.stop();
+          setRealExamListening(false);
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+  };
+
+  const startRealRecording = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setRealExamPhase("reviewing");
+      return;
+    }
+    const rec = new SR();
+    realExamRecRef.current = rec;
+    rec.lang = "en-US";
+    rec.continuous = true;
+    rec.interimResults = true;
+    let final = "";
+    rec.onresult = (e: SpeechRecognitionEvent) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) final += t + " ";
+        else interim = t;
+      }
+      const text = final + interim;
+      setRealExamTranscripts((prev) => {
+        const next = [...prev];
+        next[realExamStep] = text;
+        return next;
+      });
+    };
+    rec.onerror = () => { setRealExamListening(false); };
+    rec.onend = () => { setRealExamListening(false); };
+    rec.start();
+    setRealExamListening(true);
+    setRealExamPhase("recording");
+    startRealTimer(PART_TIMERS[realPartForStep] ?? 90);
+  };
+
+  const stopRealRecording = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    realExamRecRef.current?.stop();
+    setRealExamRunning(false);
+    setRealExamListening(false);
+    setRealExamPhase("reviewing");
+  };
+
+  const submitRealAnswer = async () => {
+    const transcript = realExamTranscripts[realExamStep] ?? "";
+    if (transcript.trim().split(/\s+/).length < 5) {
+      setRealExamError("Please provide a longer response.");
+      return;
+    }
+    setRealExamError(null);
+    setRealExamEvalLoading(true);
+    try {
+      const q = currentRealQ!;
+      const res = await fetch(`${BASE_URL}/api/ai/speaking-exam`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: q.question,
+          transcript,
+          part: q.part,
+          cefrLevel: selectedLevel,
+          topic: q.topic,
+        }),
+      });
+      const data: FeedbackData = await res.json();
+      const nextResults = [...realExamResults, data];
+      setRealExamResults(nextResults);
+
+      const nextStep = realExamStep + 1;
+      if (nextStep >= realExamQuestions.length) {
+        setScreen("real-exam-results");
+      } else {
+        setRealExamStep(nextStep);
+        const nextPart = nextStep < 3 ? 1 : nextStep === 3 ? 2 : 3;
+        setRealExamPart(nextPart as 1 | 2 | 3);
+        setRealExamPhase("intro");
+        setRealExamTimer(PART_TIMERS[nextPart] ?? 90);
+      }
+    } catch {
+      setRealExamError("Failed to evaluate. Please try again.");
+    } finally {
+      setRealExamEvalLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, []);
+
   const pickQuestion = useCallback((level: CefrLevel, part: 1 | 2 | 3) => {
     const pool = getQuestionsByLevel(level, part);
     if (pool.length === 0) {
@@ -446,6 +594,34 @@ export default function SpeakingExamPage() {
                   <p className="text-xs text-muted-foreground mt-0.5">{info.description}</p>
                   <p className="text-xs text-muted-foreground mt-1">Band {info.bandRange}</p>
                 </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="border-2 border-red-200 rounded-xl p-5 bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-950/20 dark:to-orange-950/20 space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-5 w-5 text-red-600" />
+            <h3 className="font-semibold">Real Exam Mode — Pressure Training</h3>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">STRICT</span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Simulate a full 3-part IELTS Speaking exam with real countdown timers, no hints, and comprehensive post-session analysis. Choose your level to begin.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(["B1", "B2", "C1"] as CefrLevel[]).map((level) => {
+              const info = cefrLevelInfo[level];
+              return (
+                <Button
+                  key={level}
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 border-red-300 hover:bg-red-100"
+                  onClick={() => startRealExam(level)}
+                >
+                  <Timer className="h-3.5 w-3.5 text-red-600" />
+                  {level} Exam
+                </Button>
               );
             })}
           </div>
@@ -677,6 +853,221 @@ export default function SpeakingExamPage() {
               Part {p}
             </Button>
           ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Screen: Real Exam Mode ────────────────────────────────────
+  if (screen === "real-exam") {
+    const q = currentRealQ;
+    const mm = String(Math.floor(realExamTimer / 60)).padStart(2, "0");
+    const ss = String(realExamTimer % 60).padStart(2, "0");
+    const timerColor = realExamTimer <= 30 ? "text-red-500" : realExamTimer <= 60 ? "text-amber-500" : "text-foreground";
+    const timerMax = PART_TIMERS[realPartForStep] ?? 90;
+    const timerPct = realExamTimer > 0 ? (realExamTimer / timerMax) * 100 : 0;
+    const partLabel = realPartForStep === 1 ? "Part 1 — Personal Questions" : realPartForStep === 2 ? "Part 2 — Long Turn" : "Part 3 — Discussion";
+    const totalQs = realExamQuestions.length;
+    const progressPct = totalQs > 0 ? ((realExamStep) / totalQs) * 100 : 0;
+
+    return (
+      <div className="max-w-2xl space-y-5">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={() => { setScreen("level-select"); if (timerRef.current) clearInterval(timerRef.current); }} className="text-muted-foreground gap-1">
+            <ChevronLeft className="h-4 w-4" /> Exit
+          </Button>
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-red-500" />
+              <h1 className="text-lg font-bold">Real Exam Mode</h1>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">LIVE</span>
+            </div>
+            <p className="text-xs text-muted-foreground">{partLabel} · Question {realExamStep + 1} of {totalQs}</p>
+          </div>
+          <div className={`font-mono text-2xl font-bold ${timerColor}`}>{mm}:{ss}</div>
+        </div>
+
+        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+          <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${progressPct}%` }} />
+        </div>
+
+        {realExamPhase === "intro" && q && (
+          <div className="space-y-4">
+            <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary uppercase tracking-wide">
+                <Timer className="h-3.5 w-3.5" />
+                {partLabel}
+              </div>
+              {q.cuecardPoints ? (
+                <div>
+                  <p className="font-semibold text-base">{q.question}</p>
+                  <ul className="mt-2 space-y-1">
+                    {q.cuecardPoints.map((pt, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 mt-0.5 text-primary" />
+                        {pt}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="font-semibold text-base">{q.question}</p>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={startRealRecording} className="gap-2">
+                <Play className="h-4 w-4" /> Start Speaking ({mm}:{ss})
+              </Button>
+              <Button variant="outline" onClick={() => { setRealExamPhase("reviewing"); }} className="gap-2 text-muted-foreground">
+                <Pen className="h-4 w-4" /> Type Answer
+              </Button>
+            </div>
+            <div className="flex items-center gap-2 rounded-lg bg-red-50 dark:bg-red-950/20 px-4 py-2 text-xs text-red-700 dark:text-red-400">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              Real exam conditions — no hints, no level badges, strict timer. Timer starts when you click Start Speaking.
+            </div>
+          </div>
+        )}
+
+        {(realExamPhase === "recording" || realExamPhase === "reviewing") && q && (
+          <div className="space-y-4">
+            <div className="rounded-xl border p-4 bg-muted/30 text-sm text-muted-foreground leading-relaxed">
+              <p className="font-medium text-foreground text-base">{q.question}</p>
+            </div>
+
+            {realExamRunning && (
+              <div className="h-2 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-1000 ${realExamTimer <= 30 ? "bg-red-500" : "bg-primary"}`}
+                  style={{ width: `${timerPct}%` }}
+                />
+              </div>
+            )}
+
+            <div className="border rounded-xl p-4 bg-card space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Your response</p>
+                {realExamListening && (
+                  <span className="flex items-center gap-1.5 text-xs text-red-500 animate-pulse">
+                    <span className="h-1.5 w-1.5 rounded-full bg-red-500 inline-block" />
+                    Recording...
+                  </span>
+                )}
+              </div>
+              <Textarea
+                value={realExamTranscripts[realExamStep] ?? ""}
+                onChange={(e) => {
+                  const next = [...realExamTranscripts];
+                  next[realExamStep] = e.target.value;
+                  setRealExamTranscripts(next);
+                }}
+                placeholder="Speak or type your answer here..."
+                rows={5}
+                className="resize-none"
+              />
+              <p className="text-xs text-muted-foreground text-right">
+                {(realExamTranscripts[realExamStep] ?? "").trim().split(/\s+/).filter(Boolean).length} words
+              </p>
+            </div>
+
+            {realExamError && <p className="text-sm text-red-600">{realExamError}</p>}
+
+            <div className="flex gap-3 flex-wrap">
+              {realExamPhase === "recording" && (
+                <Button onClick={stopRealRecording} variant="destructive" className="gap-2">
+                  <Square className="h-4 w-4" /> Stop Recording
+                </Button>
+              )}
+              <Button
+                onClick={submitRealAnswer}
+                disabled={realExamEvalLoading || (realExamTranscripts[realExamStep] ?? "").trim().split(/\s+/).length < 5}
+                className="gap-2"
+              >
+                {realExamEvalLoading ? (
+                  <><Loader2 className="h-4 w-4 animate-spin" /> Evaluating...</>
+                ) : (
+                  <><Send className="h-4 w-4" /> Submit Answer ({realExamStep + 1}/{totalQs})</>
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Screen: Real Exam Results ─────────────────────────────────
+  if (screen === "real-exam-results") {
+    const avgBandRE = realExamResults.length > 0
+      ? realExamResults.reduce((s, r) => s + r.band_score, 0) / realExamResults.length
+      : 0;
+    const overallBand = Math.round(avgBandRE * 2) / 2;
+    const partLabels = ["Part 1 — Personal", "Part 2 — Long Turn", "Part 3 — Discussion"];
+
+    return (
+      <div className="max-w-2xl space-y-6">
+        <div className="flex items-center gap-2">
+          <Trophy className="h-5 w-5 text-amber-500" />
+          <h1 className="text-xl font-bold">Real Exam Complete — Full Analysis</h1>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="border rounded-xl p-4 text-center bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20">
+            <p className="text-3xl font-bold text-amber-600">{overallBand.toFixed(1)}</p>
+            <p className="text-xs text-muted-foreground mt-1">Overall Band</p>
+          </div>
+          <div className="border rounded-xl p-4 text-center bg-card">
+            <p className="text-3xl font-bold text-primary">{realExamResults.length}</p>
+            <p className="text-xs text-muted-foreground mt-1">Parts Answered</p>
+          </div>
+          <div className="border rounded-xl p-4 text-center bg-card">
+            <p className="text-xl font-bold capitalize text-foreground">{realExamResults[0]?.current_level ?? selectedLevel}</p>
+            <p className="text-xs text-muted-foreground mt-1">CEFR Level</p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {realExamResults.map((result, i) => {
+            const q = realExamQuestions[i];
+            const partIdx = i < 3 ? 0 : i === 3 ? 1 : 2;
+            return (
+              <div key={i} className="border rounded-xl p-5 bg-card space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{partLabels[partIdx] ?? `Question ${i + 1}`}</p>
+                    <p className="text-sm font-medium mt-0.5">{q?.question ?? "Speaking question"}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className={`text-2xl font-bold ${result.band_score >= 7 ? "text-green-600" : result.band_score >= 5.5 ? "text-amber-600" : "text-blue-600"}`}>
+                      {result.band_score}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Band</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-lg bg-muted/50 p-2">
+                    <p className="font-semibold text-foreground mb-0.5">Fluency</p>
+                    <p className="text-muted-foreground leading-relaxed">{result.fluency_feedback.slice(0, 100)}...</p>
+                  </div>
+                  <div className="rounded-lg bg-muted/50 p-2">
+                    <p className="font-semibold text-foreground mb-0.5">Vocabulary</p>
+                    <p className="text-muted-foreground leading-relaxed">{result.vocabulary_feedback.slice(0, 100)}...</p>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground italic border-t pt-2">{result.overall_comment}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex gap-3">
+          <Button onClick={() => setScreen("level-select")} className="gap-2">
+            <RotateCcw className="h-4 w-4" /> New Session
+          </Button>
+          <Button variant="outline" onClick={() => setScreen("history")} className="gap-2">
+            <History className="h-4 w-4" /> View History
+          </Button>
         </div>
       </div>
     );

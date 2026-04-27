@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -9,6 +10,9 @@ import {
   useGetSkillProgress,
   useGetRecentActivity,
 } from "@workspace/api-client-react";
+import {
+  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid,
+} from "recharts";
 import {
   Target,
   Calendar,
@@ -21,7 +25,10 @@ import {
   CheckCircle,
   Clock,
   ArrowRight,
+  Zap,
 } from "lucide-react";
+
+const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 const skillIcons: Record<string, typeof BookOpen> = {
   reading: BookOpen,
@@ -37,10 +44,27 @@ const skillColors: Record<string, string> = {
   speaking: "text-amber-600 bg-amber-50",
 };
 
+interface SpeakingSession {
+  id: number;
+  bandScore: number;
+  currentLevel: string;
+  part: number;
+  topic: string;
+  createdAt: string;
+}
+
 export default function Dashboard() {
   const { data: summary, isLoading: summaryLoading } = useGetDashboardSummary();
   const { data: skills, isLoading: skillsLoading } = useGetSkillProgress();
   const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
+  const [speakingHistory, setSpeakingHistory] = useState<SpeakingSession[]>([]);
+
+  useEffect(() => {
+    fetch(`${BASE_URL}/api/speaking-sessions/1`)
+      .then((r) => r.json())
+      .then((data) => setSpeakingHistory(Array.isArray(data) ? data.slice(0, 15).reverse() : []))
+      .catch(() => {});
+  }, []);
 
   if (summaryLoading) {
     return (
@@ -234,6 +258,56 @@ export default function Dashboard() {
                 <Link href="/study-plan">
                   <Button data-testid="button-create-plan">Create Study Plan</Button>
                 </Link>
+              </CardContent>
+            </Card>
+          )}
+
+          {speakingHistory.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Zap className="h-5 w-5 text-amber-500" />
+                  Speaking Band Score Progress
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={speakingHistory.map((s, i) => ({
+                      name: `#${i + 1}`,
+                      band: s.bandScore,
+                      date: new Date(s.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+                    }))}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                      <YAxis domain={[3, 9]} tickCount={7} tick={{ fontSize: 10 }} />
+                      <Tooltip
+                        formatter={(v: number) => [`Band ${v}`, "Score"]}
+                        labelFormatter={(l) => `Session: ${l}`}
+                      />
+                      <ReferenceLine y={summary?.targetScore ?? 7} stroke="#f59e0b" strokeDasharray="4 4" label={{ value: "Target", fontSize: 10, fill: "#f59e0b" }} />
+                      <Line
+                        type="monotone"
+                        dataKey="band"
+                        stroke="#6366f1"
+                        strokeWidth={2.5}
+                        dot={{ r: 4, fill: "#6366f1" }}
+                        activeDot={{ r: 6 }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-5 rounded bg-indigo-500 inline-block" /> Band Score
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-px w-5 border-t-2 border-dashed border-amber-500 inline-block" /> Target
+                  </span>
+                  <span className="ml-auto font-medium text-foreground">
+                    Latest: Band {speakingHistory[speakingHistory.length - 1]?.bandScore ?? "—"}
+                  </span>
+                </div>
               </CardContent>
             </Card>
           )}

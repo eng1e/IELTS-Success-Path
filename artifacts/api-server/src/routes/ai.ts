@@ -238,6 +238,98 @@ The vocabulary_booster array must contain 2-3 entries of weak phrases from the a
   }
 });
 
+router.post("/ai/writing-analysis", async (req, res) => {
+  try {
+    const { taskType, prompt, essay } = req.body as {
+      taskType: "task1" | "task2";
+      prompt: string;
+      essay: string;
+    };
+
+    if (!essay || essay.trim().split(/\s+/).length < 50) {
+      res.status(400).json({ error: "Essay must be at least 50 words" });
+      return;
+    }
+
+    const wordCount = essay.trim().split(/\s+/).length;
+    const taskDesc = taskType === "task1"
+      ? "IELTS Academic Writing Task 1 (describing a chart, graph, table, or process; minimum 150 words)"
+      : "IELTS Academic Writing Task 2 (argumentative or discursive essay; minimum 250 words)";
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5.2",
+      max_completion_tokens: 2000,
+      messages: [
+        {
+          role: "system",
+          content: `You are a senior IELTS writing examiner with 20 years of experience. Evaluate ${taskDesc} responses with precision. Always return ONLY valid JSON — no markdown, no extra text, no code blocks.`,
+        },
+        {
+          role: "user",
+          content: `Analyze this IELTS writing response and return a JSON object only.
+
+Task Type: ${taskDesc}
+Task Prompt: ${prompt || "General writing task"}
+Word Count: ${wordCount}
+
+Student Essay:
+"${essay}"
+
+Return EXACTLY this JSON structure:
+{
+  "band_score": <number 4.0-9.0 in 0.5 increments>,
+  "task_achievement": <number 4.0-9.0>,
+  "coherence_cohesion": <number 4.0-9.0>,
+  "lexical_resource": <number 4.0-9.0>,
+  "grammatical_range": <number 4.0-9.0>,
+  "word_count": ${wordCount},
+  "strengths": ["<specific strength 1>", "<specific strength 2>", "<specific strength 3>"],
+  "grammar_errors": [
+    {"original": "<exact phrase from essay with error>", "correction": "<corrected version>", "explanation": "<why it's wrong and how to fix>"},
+    {"original": "<exact phrase>", "correction": "<corrected>", "explanation": "<explanation>"},
+    {"original": "<exact phrase>", "correction": "<corrected>", "explanation": "<explanation>"}
+  ],
+  "weak_structures": [
+    {"original": "<basic/weak sentence or phrase from essay>", "improved": "<sophisticated academic version>", "explanation": "<what makes the improved version better>"},
+    {"original": "<basic phrase>", "improved": "<better version>", "explanation": "<explanation>"}
+  ],
+  "repetition": [
+    {"word": "<overused word from essay>", "count": <number of times used>, "alternatives": ["<synonym1>", "<synonym2>", "<synonym3>"]},
+    {"word": "<another overused word>", "count": <number>, "alternatives": ["<alt1>", "<alt2>"]}
+  ],
+  "improvement_suggestions": [
+    "<actionable suggestion 1>",
+    "<actionable suggestion 2>",
+    "<actionable suggestion 3>"
+  ],
+  "model_sentence": "<a Band 8+ quality example sentence demonstrating sophisticated vocabulary and grammar relevant to the topic>"
+}
+
+Important rules:
+- grammar_errors: pick EXACT phrases from the essay, provide the corrected version
+- weak_structures: find the weakest/most basic sentences, show a dramatically improved academic version
+- repetition: find words used 3+ times (exclude articles/prepositions), suggest rich alternatives
+- All scores must follow official IELTS band descriptors`,
+        },
+      ],
+    });
+
+    const raw = completion.choices[0]?.message?.content ?? "{}";
+    let result: object;
+    try {
+      result = JSON.parse(raw);
+    } catch {
+      const match = raw.match(/\{[\s\S]*\}/);
+      result = match ? JSON.parse(match[0]) : { error: "Parse failed", band_score: 5.5 };
+    }
+
+    res.json(result);
+  } catch (err) {
+    console.error("Writing analysis error:", err);
+    res.status(500).json({ error: "Writing analysis failed" });
+  }
+});
+
 router.post("/ai/placement-test", async (req, res) => {
   try {
     const { answers } = req.body as {

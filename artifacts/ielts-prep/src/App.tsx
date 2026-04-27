@@ -14,6 +14,7 @@ import OnboardingPage from "@/pages/onboarding";
 import ResourcesPage from "@/pages/resources";
 import SpeakingExamPage from "@/pages/speaking-exam";
 import ListeningLabPage from "@/pages/listening-lab";
+import WritingPracticePage from "@/pages/writing-practice";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -39,6 +40,9 @@ function Router() {
       </Route>
       <Route path="/listening-lab">
         <Layout><ListeningLabPage /></Layout>
+      </Route>
+      <Route path="/writing-practice">
+        <Layout><WritingPracticePage /></Layout>
       </Route>
       <Route path="/tasks">
         <Layout><TasksPage /></Layout>
