@@ -59,7 +59,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <div className="p-1.5 rounded-lg bg-primary">
               <GraduationCap className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="font-bold text-lg" data-testid="text-app-name">IELTS Mastery</span>
+            <span className="font-bold text-lg" data-testid="text-app-name">IELTS CLUB</span>
           </Link>
         </div>
         <nav className="p-3 space-y-1 flex-1">
@@ -129,7 +129,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
-            <span className="font-bold">IELTS Mastery</span>
+            <span className="font-bold">IELTS CLUB</span>
             {profile && (
               <div className="ml-auto h-7 w-7 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-semibold">
                 {initials || "?"}

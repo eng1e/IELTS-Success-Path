@@ -26,7 +26,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
 
-## App: IELTS Mastery
+## App: IELTS CLUB
 
 A full-featured IELTS preparation platform. Default user is always ID=1.
 

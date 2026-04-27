@@ -45,7 +45,7 @@ function LoginForm() {
     if (result.error) {
       setError(result.error);
     } else {
-      toast({ title: "Welcome to IELTS Mastery!", description: "You are now signed in." });
+      toast({ title: "Welcome to IELTS CLUB!", description: "You are now signed in." });
     }
   };
 
@@ -57,7 +57,7 @@ function LoginForm() {
         </div>
         <h1 className="text-2xl font-bold" data-testid="text-profile-title">Sign In</h1>
         <p className="text-muted-foreground text-sm">
-          Enter your email and username to access your IELTS Mastery account.
+          Enter your email and username to access your IELTS CLUB account.
           <br />
           New users are registered automatically.
         </p>

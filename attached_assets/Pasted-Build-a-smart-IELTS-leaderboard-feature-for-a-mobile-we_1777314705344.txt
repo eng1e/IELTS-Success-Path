@@ -1,0 +1,98 @@
+Build a smart IELTS leaderboard feature for a mobile/web app.
+
+Core concept:
+The leaderboard should NOT rank users فقط based on activity, but based on real progress toward their target IELTS band.
+
+Features:
+
+1. User Goal System:
+
+* Each user sets a target band score (e.g., Band 7).
+* Track current estimated band (based on tests & performance).
+* Show progress as a percentage toward the target (e.g., 65% to Band 7).
+
+2. Main Leaderboard (Progress-Based):
+
+* Rank users based on how close they are to their target band.
+* Display:
+
+  * Username
+  * Current band
+  * Target band
+  * Progress percentage
+  * Weekly improvement
+
+3. Weekly Improvement Leaderboard:
+
+* Rank users based on most improvement in the last 7 days.
+* Encourage beginners to compete.
+
+4. Streak Leaderboard:
+
+* Rank users based on consecutive study days.
+
+5. Skill-Based Leaderboards:
+
+* Separate rankings for:
+
+  * Listening
+  * Reading
+  * Writing
+  * Speaking
+
+6. Friends & Private Groups:
+
+* Users can:
+
+  * Add friends
+  * Create private groups
+* Leaderboards can be filtered:
+
+  * Global
+  * Friends only
+  * Group-specific
+
+7. Challenges System:
+
+* Users can challenge friends in:
+
+  * Writing tasks
+  * Speaking sessions
+* Display results with scores and feedback.
+
+8. Progress Race Visualization:
+
+* Show users on a visual progress track toward their band goal.
+* Like a race track where each user moves forward as they improve.
+
+9. Gamification:
+
+* Badges (e.g., "7-Day Streak", "Writing Master")
+* Points/XP system
+* Daily activity rewards
+
+10. UI/UX Requirements:
+
+* Clean, modern dashboard
+* Progress bars for band achievement
+* Highlight top 3 users
+* Easy toggle between leaderboard types
+
+Important:
+
+* Focus on motivation, not discouragement.
+* Prioritize progress tracking over raw scores.
+* Make it engaging and social.
+
+Tech suggestions:
+
+* Backend: Firebase / Supabase
+* Real-time updates
+* Scalable leaderboard logic
+
+Output:
+
+* Data structure (database schema)
+* API endpoints
+* UI layout suggestion
+* Example dummy data
