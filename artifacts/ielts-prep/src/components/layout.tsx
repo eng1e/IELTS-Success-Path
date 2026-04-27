@@ -12,10 +12,12 @@ import {
   Headphones,
   Menu,
   X,
+  LogIn,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useGetUserProfile } from "@workspace/api-client-react";
+import { useAuth } from "@/contexts/auth-context";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -42,8 +44,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: profile } = useGetUserProfile();
+  const { user: authUser } = useAuth();
 
-  const initials = profile?.name ? getInitials(profile.name) : null;
+  const displayName = authUser?.username ?? profile?.name ?? null;
+  const initials = displayName ? getInitials(displayName) : null;
 
   return (
     <div className="min-h-screen flex">
@@ -78,21 +82,31 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {profile && (
-          <div className="p-3 border-t">
-            <Link href="/profile">
-              <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-muted transition-colors">
-                <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-semibold shrink-0">
-                  {initials || <UserCircle className="h-4 w-4" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{profile.name}</p>
-                  <p className="text-xs text-muted-foreground">Band {profile.targetScore} target</p>
-                </div>
+        <div className="p-3 border-t">
+          <Link href="/profile">
+            <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-muted transition-colors">
+              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-semibold shrink-0">
+                {initials ? initials : <UserCircle className="h-4 w-4" />}
               </div>
-            </Link>
-          </div>
-        )}
+              <div className="flex-1 min-w-0">
+                {authUser ? (
+                  <>
+                    <p className="text-sm font-medium truncate">@{authUser.username}</p>
+                    <p className="text-xs text-muted-foreground truncate">{authUser.email}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-medium truncate flex items-center gap-1">
+                      <LogIn className="h-3 w-3" />
+                      Sign In
+                    </p>
+                    <p className="text-xs text-muted-foreground">Click to log in</p>
+                  </>
+                )}
+              </div>
+            </div>
+          </Link>
+        </div>
       </aside>
 
       {mobileOpen && (

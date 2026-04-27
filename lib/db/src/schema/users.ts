@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
+  email: text("email").unique(),
+  username: text("username").unique(),
   targetScore: real("target_score").notNull().default(6.5),
   examDate: text("exam_date"),
   currentLevel: text("current_level"),
